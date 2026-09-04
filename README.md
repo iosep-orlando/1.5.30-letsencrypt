@@ -84,3 +84,13 @@ node express-app/server.js &
 
 - [RFC 8555 — ACME](https://datatracker.ietf.org/doc/html/rfc8555)
 - [Pebble](https://github.com/letsencrypt/pebble) y [pebble-challtestsrv](https://github.com/letsencrypt/pebble/blob/main/cmd/pebble-challtestsrv/README.md)
+
+<!-- BEGIN cc:que-se-valora -->
+¡Hola! Para que tengas claro qué busco cuando corrija tu proyecto de Let's Encrypt, te dejo aquí una pequeña guía:
+
+## 📋 Qué se valora
+
+Mira, lo que más pesa es que tu solución funcione y que cumpla con todo lo que se pedía en el enunciado. También es importante que tu código esté bien organizado y sea fácil de entender, eso se valora un montón. La documentación que incluyas y las decisiones que hayas tomado y explicado también las miro, aunque no es lo principal. Y, por supuesto, el vídeo demo es una parte importante, me ayuda mucho a ver cómo funciona todo.
+
+Recuerda que el enunciado es la guía principal, y no te preocupes, no voy a penalizarte por cosas que no se pidieron explícitamente.
+<!-- END cc:que-se-valora -->
