@@ -76,6 +76,15 @@ Dockerfile, render.yaml    Imagen de la demo pública y Blueprint de Render
 
 Si reiniciás Pebble, volvé a correr `scripts/get-pebble-ca.sh` y a emitir: los certificados viejos no validan contra la raíz nueva.
 
+### Qué queda guardado
+
+| Dato | Dónde | Después de reiniciar |
+|---|---|---|
+| Clave de la cuenta ACME | `pebble-ca/account-key.pem` (0600) | El cliente la reusa: "Cuenta existente recuperada", sin crear otra |
+| Certificados y claves | `certs/<dominio>/` | La app Express los vuelve a cargar al arrancar (o con `SIGHUP`) |
+| Raíz de Pebble | `pebble-ca/root.pem` | Sirve mientras Pebble no se reinicie |
+| Cuentas y órdenes en la CA | Memoria de Pebble | Se pierden: Pebble es una CA de pruebas sin base de datos, a propósito |
+
 ## Cómo ejecutarlo
 
 Requisitos: Docker, Rust ≥ 1.88 (`rustup`), Node ≥ 20 (probado con 22), OpenSSL y curl. En Windows, todo desde WSL.
@@ -212,6 +221,7 @@ Usé Claude (Anthropic) como par de programación: para discutir el diseño, esc
 
 - **Un vector de prueba inventado:** el primer borrador del test del thumbprint traía una clave y un resultado puestos a ojo. Lo reemplacé por una clave real y un valor calculado **fuera del código**, con OpenSSL y un JSON armado a mano; así el test compara contra algo independiente.
 - **Certificados de 6 días:** la demo mostró una vigencia de 6 días. Leyendo el código de Pebble apareció que elige perfil al azar → ADR-07.
+- **Sujeto vacío según la versión de Node:** con certificados de Pebble 2.10, `X509Certificate.subject` vale `""` en Node 22.23 (el de mis pruebas) pero `undefined` en otras versiones, y la app Express descartaba los 3 certificados. Apareció al correrlo en otra máquina; ahora se lee con una función que acepta los dos casos, con su test.
 - **Hoja sin CN:** Pebble deja vacío el sujeto (los nombres van en el SAN) y la página mostraba `null` como primer eslabón de la cadena. Ahora se usa el primer SAN.
 - **Versión de Pebble equivocada:** fijé 2.9.0 porque al listar las etiquetas de git ordené alfabéticamente y `v2.10.x` quedó antes que `v2.9.0`. La última es 2.10.3.
 - **Una opción que cambió de nombre:** en Pebble 2.10, la opción `-dns01` de challtestsrv pasó a llamarse `-dnsserver`. Yo había probado con la 2.9 y la imagen de la demo falló en el CI con *flag provided but not defined*. El entrypoint ahora detecta cuál acepta, y dentro del contenedor todo usa `127.0.0.1` en vez de `localhost`.

@@ -16,10 +16,10 @@ export function verifyTls({ host, port, servername, ca, timeoutMs = 5000 }) {
     const socket = tls.connect({ host, port, servername, ca, rejectUnauthorized: false }, () => {
       const peer = socket.getPeerCertificate(true);
       const chain = [];
-      for (let c = peer, seen = new Set(); c && c.subject && !seen.has(c.fingerprint256); c = c.issuerCertificate) {
+      for (let c = peer, seen = new Set(); c && c.fingerprint256 && !seen.has(c.fingerprint256); c = c.issuerCertificate) {
         seen.add(c.fingerprint256);
         const san = (c.subjectaltname || "").split(",")[0].trim().replace(/^DNS:/, "");
-        chain.push(c.subject.CN || san || "(sin nombre)");
+        chain.push(c.subject?.CN || san || "(sin nombre)"); // la hoja puede no tener sujeto
       }
       // checkServerIdentity: que el nombre pedido esté entre los SAN del certificado.
       const identityError = tls.checkServerIdentity(servername, peer);

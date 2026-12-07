@@ -8,6 +8,14 @@ import fs from "node:fs";
 import path from "node:path";
 import tls from "node:tls";
 
+/**
+ * "CN=algo" → "algo". El sujeto puede venir vacío: según la versión de Node,
+ * `X509Certificate.subject` es "" o `undefined` (Pebble 2.10 emite hojas sin sujeto).
+ */
+export function commonName(subject) {
+  return String(subject ?? "").replace(/^CN=/, "");
+}
+
 /** Datos legibles de un certificado PEM (la hoja, el primero de la cadena). */
 export function describeCertificate(chainPem) {
   const blocks = chainPem.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) || [];
@@ -20,16 +28,16 @@ export function describeCertificate(chainPem) {
     .filter((s) => s.startsWith("DNS:"))
     .map((s) => s.slice(4));
   // Pebble (como Let's Encrypt desde 2025) puede dejar el sujeto vacío: los nombres van en el SAN.
-  const name = (c) => c.subject.replace(/^CN=/, "") || sans[0] || "(sin nombre)";
+  const name = (c) => commonName(c.subject) || sans[0] || "(sin nombre)";
   return {
     subject: name(leaf),
     sans,
-    issuer: leaf.issuer.replace(/^CN=/, ""),
+    issuer: commonName(leaf.issuer),
     validFrom: new Date(leaf.validFrom).toISOString(),
     validTo: new Date(leaf.validTo).toISOString(),
     serialNumber: leaf.serialNumber,
     fingerprint256: leaf.fingerprint256,
-    chain: certs.map((c, i) => (i === 0 ? name(c) : c.subject.replace(/^CN=/, ""))),
+    chain: certs.map((c, i) => (i === 0 ? name(c) : commonName(c.subject))),
   };
 }
 

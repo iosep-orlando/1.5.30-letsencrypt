@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, test } from "node:test";
 
-import { CertStore, describeCertificate } from "../lib/certs.js";
+import { CertStore, commonName, describeCertificate } from "../lib/certs.js";
 import { makePki } from "./helpers.js";
 
 const pki = makePki([["uno.example.com"], ["multi.example.com", "www.multi.example.com"]]);
@@ -44,4 +44,11 @@ test("un certificado roto se informa y no tumba a los demás", () => {
 
 test("sin carpeta de certificados no hay error, solo cero", () => {
   assert.equal(new CertStore(path.join(pki.dir, "no-existe")).entries.length, 0);
+});
+
+test("un sujeto vacío o ausente no rompe la lectura (Node lo da como \"\" o undefined)", () => {
+  assert.equal(commonName("CN=Pebble Root CA 1a2b"), "Pebble Root CA 1a2b");
+  assert.equal(commonName(""), "");
+  assert.equal(commonName(undefined), "");
+  assert.equal(commonName(null), "");
 });
