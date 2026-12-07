@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    name: Rust (formato, clippy, tests unitarios)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: acme-client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: acme-client
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  e2e:
+    name: Flujo completo contra Pebble (docker compose) + cobertura
+    runs-on: ubuntu-24.04
+    env:
+      PEBBLE_DIRECTORY: https://localhost:14000/dir
+      PEBBLE_MGMT: https://localhost:15000
+      CHALLTESTSRV: http://localhost:8055
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: acme-client
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: express-app/package-lock.json
+
+      - name: Levantar Pebble y challtestsrv
+        run: |
+          docker compose up -d
+          for i in $(seq 1 30); do curl -fsS --cacert pebble-ca/pebble.minica.pem "$PEBBLE_DIRECTORY" > /dev/null && break; sleep 1; done
+      - name: Dominios de prueba en /etc/hosts
+        run: scripts/setup-hosts.sh
+      - name: CA raíz de Pebble
+        run: scripts/get-pebble-ca.sh
+
+      - name: Emitir los 3 certificados (como en el enunciado)
+        working-directory: acme-client
+        run: cargo run --locked
+      - name: App Express + curl --cacert
+        run: |
+          cd express-app && npm ci && cd ..
+          node express-app/server.js &
+          sleep 1
+          scripts/test-curl.sh
+      - name: Cadena verificada con OpenSSL
+        run: |
+          for d in test1.example.com test2.example.com test3.example.com; do
+            openssl verify -CAfile pebble-ca/root.pem -untrusted certs/$d/fullchain.pem certs/$d/cert.pem
+          done
+
+      - name: Tests de Rust con cobertura (incluye integración contra Pebble)
+        working-directory: acme-client
+        run: |
+          cargo llvm-cov --locked --fail-under-lines 85 --summary-only | tee cobertura.txt
+          tail -3 cobertura.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Tests de Node con cobertura (incluye la demo contra Pebble)
+        working-directory: express-app
+        env:
+          ACME_BIN: ${{ github.workspace }}/acme-client/target/debug/acme-client
+          TLS_CA: ${{ github.workspace }}/pebble-ca/pebble.minica.pem
+        run: |
+          cargo build --locked --manifest-path ../acme-client/Cargo.toml
+          node --test --experimental-test-coverage --test-coverage-exclude='test/**' --test-coverage-lines=85 "test/*.test.js"
+      - name: Logs de Pebble si algo falló
+        if: failure()
+        run: docker compose logs --tail 80
+
+  docker:
+    name: Imagen de la demo (Render)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t sello-acme .
+      - name: "Prueba de humo: emitir y verificar dentro del contenedor"
+        run: |
+          docker run -d --name sello -p 10000:10000 sello-acme
+          for i in $(seq 1 30); do curl -fs localhost:10000/health && break; sleep 1; done
+          curl -fsS -X POST localhost:10000/api/issue -H 'content-type: application/json' \
+            -d '{"name":"ci","www":true}' | tee salida.ndjson
+          tail -1 salida.ndjson | grep -q '"ok":true'
+      - if: always()
+        run: docker logs sello | tail -40

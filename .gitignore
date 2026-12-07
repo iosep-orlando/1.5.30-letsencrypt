@@ -1,0 +1,11 @@
+# Compilación y dependencias
+acme-client/target/
+express-app/node_modules/
+
+# Generados al correr: cambian en cada arranque de Pebble o son privados
+certs/
+pebble-ca/root.pem
+pebble-ca/intermediate.pem
+pebble-ca/account-key.pem
+*.profraw
+cobertura.txt

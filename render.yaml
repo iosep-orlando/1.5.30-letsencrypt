@@ -1,0 +1,9 @@
+# Blueprint de Render: la demo pública en un servicio Docker gratuito.
+services:
+  - type: web
+    name: sello-acme
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true

@@ -1,0 +1,7 @@
+**/target
+**/node_modules
+certs
+pebble-ca/root.pem
+pebble-ca/intermediate.pem
+pebble-ca/account-key.pem
+.git

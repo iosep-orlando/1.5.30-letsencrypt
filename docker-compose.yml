@@ -1,0 +1,32 @@
+# Infraestructura ACME de pruebas (la del enunciado): Pebble + challtestsrv en una red privada.
+#   docker compose up -d
+# El cliente corre en tu máquina y habla con Pebble en localhost:14000 y con
+# challtestsrv en localhost:8055. Pebble valida los challenges preguntándole al
+# DNS de challtestsrv, que responde con 10.30.50.3 (el propio challtestsrv, puerto 5002).
+services:
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:2.10.3
+    command: -config test/config/pebble-config.json -strict -dnsserver 10.30.50.3:8053
+    environment:
+      - PEBBLE_VA_NOSLEEP=1   # validar al instante en vez de esperar unos segundos al azar
+    ports:
+      - 14000:14000 # API ACME (HTTPS)
+      - 15000:15000 # API de administración (HTTPS): raíz e intermedios
+    networks:
+      acmenet:
+        ipv4_address: 10.30.50.2
+  challtestsrv:
+    image: ghcr.io/letsencrypt/pebble-challtestsrv:2.10.3
+    command: -defaultIPv6 "" -defaultIPv4 10.30.50.3
+    ports:
+      - 8055:8055 # API de administración (HTTP)
+    networks:
+      acmenet:
+        ipv4_address: 10.30.50.3
+networks:
+  acmenet:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 10.30.50.0/24

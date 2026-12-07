@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sello · emisión de certificados ACME en vivo</title>
+<meta name="description" content="Sitio de práctica: un cliente ACME escrito en Rust emite un certificado TLS frente a la CA de pruebas Pebble.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23B3243B' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23B3243B'/%3E%3C/svg%3E">
+<style>
+@font-face { font-family: "Public Sans"; font-weight: 400; font-display: swap; src: url(/fonts/public-sans/files/public-sans-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Public Sans"; font-weight: 600; font-display: swap; src: url(/fonts/public-sans/files/public-sans-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Public Sans"; font-weight: 700; font-display: swap; src: url(/fonts/public-sans/files/public-sans-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url(/fonts/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 500; font-display: swap; src: url(/fonts/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2) format("woff2"); }
+
+:root {
+  --papel: #f2f4f7;
+  --hoja: #ffffff;
+  --tinta: #14213d;
+  --gris: #59657a;
+  --regla: #d6dce4;
+  --sello: #b3243b;
+  --ambar: #8a5a00;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--papel); color: var(--tinta); }
+body { margin: 0; font: 400 1rem/1.6 "Public Sans", system-ui, sans-serif; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--sello); outline-offset: 2px; }
+
+.marco { max-width: 70rem; margin: 0 auto; padding: 0 1.5rem; }
+header { border-bottom: 1px solid var(--regla); }
+header .marco { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-block: 1.1rem; flex-wrap: wrap; }
+.marca { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.25rem; letter-spacing: -.01em; }
+.marca svg { width: 1.6rem; height: 1.6rem; }
+.aviso { color: var(--gris); font-size: .9rem; }
+
+main .marco { display: grid; grid-template-columns: minmax(0, 25rem) minmax(0, 1fr); gap: 3.5rem; padding-block: 3rem 4rem; }
+@media (max-width: 52rem) { main .marco { grid-template-columns: 1fr; gap: 2.5rem; padding-block: 2rem 3rem; } }
+
+h1 { font-size: clamp(2rem, 4vw, 2.75rem); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 1rem; font-weight: 700; }
+.bajada { color: var(--gris); margin: 0 0 2rem; max-width: 34ch; }
+
+form { display: grid; gap: 1rem; }
+label.campo { font-weight: 600; font-size: .95rem; }
+.dominio { display: flex; align-items: stretch; border: 2px solid var(--tinta); background: var(--hoja); border-radius: 6px; overflow: hidden; }
+.dominio input { flex: 1; min-width: 0; border: 0; padding: .8rem .9rem; font: 500 1.1rem var(--mono); color: var(--tinta); background: transparent; }
+.dominio input:focus { outline: none; }
+.dominio:focus-within { outline: 3px solid var(--sello); outline-offset: 2px; }
+.dominio span { display: flex; align-items: center; padding: 0 .9rem 0 0; font: 400 1.1rem var(--mono); color: var(--gris); }
+.opcion { display: flex; gap: .6rem; align-items: center; color: var(--gris); font-size: .95rem; }
+.opcion input { width: 1.1rem; height: 1.1rem; accent-color: var(--tinta); }
+button { font: 600 1rem "Public Sans", sans-serif; padding: .85rem 1.2rem; border-radius: 6px; border: 0; background: var(--tinta); color: #fff; cursor: pointer; }
+button:hover { background: #0b1630; }
+button:disabled { background: var(--gris); cursor: progress; }
+.error-form { color: var(--ambar); font-size: .95rem; min-height: 1.5em; margin: 0; }
+
+.explica { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--regla); color: var(--gris); font-size: .95rem; }
+.explica h2, .recientes h2 { font-size: 1rem; color: var(--tinta); margin: 0 0 .5rem; }
+.explica p { margin: 0 0 .8rem; max-width: 40ch; }
+.recientes { margin-top: 2rem; font-size: .9rem; }
+.recientes ul { list-style: none; margin: 0; padding: 0; }
+.recientes li { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; border-bottom: 1px solid var(--regla); }
+.recientes code { font-family: var(--mono); font-size: .85rem; overflow-wrap: anywhere; }
+.recientes time { color: var(--gris); white-space: nowrap; }
+
+.acta { background: var(--hoja); border: 1px solid var(--regla); border-radius: 8px; min-height: 22rem; }
+.acta-cab { display: flex; justify-content: space-between; align-items: baseline; padding: 1rem 1.4rem; border-bottom: 1px solid var(--regla); }
+.acta-cab h2 { margin: 0; font-size: 1.05rem; }
+.acta-cab span { color: var(--gris); font: 400 .85rem var(--mono); }
+.vacio { padding: 3rem 1.4rem; color: var(--gris); max-width: 46ch; }
+ol.pasos { list-style: none; margin: 0; padding: .4rem 0; counter-reset: paso; }
+ol.pasos li { counter-increment: paso; display: grid; grid-template-columns: 2.2rem 1fr auto; gap: .2rem .8rem; padding: .7rem 1.4rem; border-bottom: 1px solid #eef1f5; }
+ol.pasos li::before { content: counter(paso); font: 500 .85rem var(--mono); color: var(--gris); padding-top: .15rem; }
+ol.pasos li.nota::before { content: "·"; text-align: center; }
+.paso-titulo { font-weight: 600; }
+.paso-rfc { font: 400 .8rem var(--mono); color: var(--gris); white-space: nowrap; padding-top: .2rem; }
+.paso-dato { grid-column: 2 / 4; font: 400 .82rem/1.5 var(--mono); color: var(--gris); overflow-wrap: anywhere; }
+li.nota .paso-titulo { font-weight: 400; color: var(--gris); }
+li.falla .paso-titulo { color: var(--ambar); }
+
+.certificado { position: relative; margin: 1.4rem; padding: 1.4rem 1.4rem 1.2rem; border: 2px solid var(--tinta); border-radius: 6px; }
+.certificado h3 { margin: 0 0 .2rem; font-size: 1.2rem; padding-right: 6.5rem; }
+.certificado .resultado { margin: 0 0 1rem; color: var(--gris); padding-right: 6.5rem; }
+.certificado dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0; font-size: .92rem; }
+.certificado dt { color: var(--gris); }
+.certificado dd { margin: 0; font-family: var(--mono); font-size: .85rem; overflow-wrap: anywhere; }
+.cadena { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.cadena span + span::before { content: "←"; margin-right: .3rem; color: var(--gris); }
+.certificado .acciones { margin-top: 1rem; font-size: .9rem; }
+.sello { position: absolute; top: 1rem; right: 1rem; width: 5.5rem; height: 5.5rem; color: var(--sello); transform: rotate(-12deg); }
+.sello.estampar { animation: estampar .28s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes estampar { from { transform: rotate(-4deg) scale(1.6); opacity: 0; } to { transform: rotate(-12deg) scale(1); opacity: .92; } }
+@media (prefers-reduced-motion: reduce) { .sello.estampar { animation: none; opacity: .92; } }
+@media (max-width: 30rem) {
+  .sello { width: 3.6rem; height: 3.6rem; top: .7rem; right: .7rem; }
+  .certificado { margin: 1rem .8rem; padding: 1.1rem 1rem 1rem; }
+  .certificado h3, .certificado .resultado { padding-right: 3.8rem; }
+  .certificado dl { grid-template-columns: 1fr; gap: 0; }
+  .certificado dd { margin-bottom: .5rem; }
+}
+.certificado.fallo { border-color: var(--ambar); }
+.certificado.fallo h3 { color: var(--ambar); padding-right: 0; }
+
+footer { border-top: 1px solid var(--regla); color: var(--gris); font-size: .85rem; }
+footer .marco { padding-block: 1.2rem 2rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="marco">
+    <div class="marca">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#B3243B" stroke-width="3"/><circle cx="16" cy="16" r="6" fill="#B3243B"/></svg>
+      Sello
+    </div>
+    <p class="aviso">Sitio de práctica. Los certificados salen de Pebble, una CA de pruebas: no valen fuera de esta demo.</p>
+  </div>
+</header>
+
+<main>
+  <div class="marco">
+    <section aria-labelledby="titulo">
+      <h1 id="titulo">Emití un certificado TLS y mirá cómo se hace</h1>
+      <p class="bajada">Un cliente ACME escrito en Rust le pide el certificado a la CA paso por paso, como hace Let's Encrypt con millones de sitios por día.</p>
+
+      <form id="form" novalidate>
+        <label class="campo" for="nombre">Elegí un nombre</label>
+        <div class="dominio">
+          <input id="nombre" name="nombre" autocomplete="off" spellcheck="false" maxlength="32" placeholder="mi-sitio" aria-describedby="error-form">
+          <span>.example.com</span>
+        </div>
+        <label class="opcion"><input type="checkbox" id="www"> Incluir también www (certificado con dos nombres)</label>
+        <button id="emitir" type="submit">Emitir certificado</button>
+        <p class="error-form" id="error-form" role="alert"></p>
+      </form>
+
+      <div class="explica">
+        <h2>Qué pasa cuando apretás el botón</h2>
+        <p>El cliente crea una cuenta, pide una orden y la CA le pone una prueba: publicar un archivo secreto en <code>/.well-known/acme-challenge/</code> del dominio.</p>
+        <p>La CA descarga ese archivo. Si coincide, el dominio queda validado y el cliente manda su pedido de firma (CSR).</p>
+        <p>Al final, la demo se conecta por HTTPS a una app Express que usa el certificado recién emitido, confiando solo en la raíz de Pebble.</p>
+      </div>
+
+      <div class="recientes" id="recientes" hidden>
+        <h2>Emitidos hace poco</h2>
+        <ul id="lista"></ul>
+      </div>
+    </section>
+
+    <section class="acta" aria-labelledby="acta-titulo" aria-live="polite">
+      <div class="acta-cab">
+        <h2 id="acta-titulo">Acta de emisión</h2>
+        <span id="reloj"></span>
+      </div>
+      <p class="vacio" id="vacio">Acá aparece cada mensaje entre el cliente y la CA, con la sección del RFC 8555 que lo define.</p>
+      <ol class="pasos" id="pasos"></ol>
+      <div id="final"></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="marco">Sello es un proyecto de práctica del curso de CodeCrypto Academy: cliente ACME en Rust, Pebble como CA y Express como servidor HTTPS.</div>
+</footer>
+
+<template id="tpl-sello">
+  <svg class="sello" viewBox="0 0 100 100" aria-hidden="true">
+    <defs><path id="arco" d="M50,50 m-36,0 a36,36 0 1,1 72,0 a36,36 0 1,1 -72,0"/></defs>
+    <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="3"/>
+    <circle cx="50" cy="50" r="27" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text font-family="Public Sans, sans-serif" font-size="10.5" font-weight="700" fill="currentColor" letter-spacing="1.5">
+      <textPath href="#arco">CADENA VERIFICADA · PEBBLE ·</textPath>
+    </text>
+    <path d="M38 50 l8 8 l16 -17" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</template>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const pasos = $("pasos");
+let reloj = null;
+let ultimoPolling = null;
+
+const TEXTOS = {
+  start:          (e) => ["Pedido recibido", e.domains.join(", "), ""],
+  directory:      (e) => ["Directorio de la CA", e.url, "§7.1.1"],
+  account:        (e) => [e.created ? "Cuenta creada" : "Cuenta existente recuperada", e.kid, "§7.3"],
+  order_created:  (e) => ["Orden nueva", e.url, "§7.4"],
+  challenge_published: (e) => [`Token publicado para ${e.domain}`, e.path, "§8.3"],
+  challenge_triggered: (e) => [`Aviso a la CA: puede validar ${e.domain}`, e.url, "§7.5.1"],
+  authorization_valid: (e) => [`${e.domain} validado`, "la CA descargó el token y coincidió", "§7.5.1"],
+  finalized:      (e) => ["CSR enviado (finalize)", `${e.csr_bytes} bytes DER, con una clave nueva`, "§7.4"],
+  certificate_downloaded: (e) => ["Certificado descargado", `${e.chain_len} certificados en la cadena, ${e.pem_bytes} bytes PEM`, "§7.4.2"],
+  saved:          (e) => ["Guardado en el servidor", "fullchain.pem, cert.pem y privkey.pem (la clave privada no sale del servidor)", ""],
+};
+
+function fila(titulo, dato, rfc, clase) {
+  const li = document.createElement("li");
+  if (clase) li.className = clase;
+  const t = document.createElement("span"); t.className = "paso-titulo"; t.textContent = titulo;
+  const r = document.createElement("span"); r.className = "paso-rfc"; r.textContent = rfc || "";
+  li.append(t, r);
+  if (dato) { const d = document.createElement("span"); d.className = "paso-dato"; d.textContent = dato; li.append(d); }
+  pasos.append(li);
+  return li;
+}
+
+function mostrar(e) {
+  if (e.event === "polling") {
+    const texto = `${e.what}: «${e.status}», consulta ${e.attempt}; la CA pidió esperar ${e.wait_ms} ms`;
+    if (ultimoPolling && ultimoPolling.dataset.what === e.what) {
+      ultimoPolling.querySelector(".paso-titulo").textContent = texto;
+    } else {
+      ultimoPolling = fila(texto, "", "§7.5.1", "nota");
+      ultimoPolling.dataset.what = e.what;
+    }
+    return;
+  }
+  ultimoPolling = null;
+  if (e.event === "nonce_retry") {
+    fila("La CA rechazó el nonce y se firmó de nuevo", "Pebble rechaza el 5 % a propósito, para probar a los clientes", "§6.5", "nota");
+  } else if (e.event === "error") {
+    fila("No se pudo emitir", e.message, "", "falla");
+    final(null, e.message);
+  } else if (e.event === "verified") {
+    final(e);
+  } else if (TEXTOS[e.event]) {
+    fila(...TEXTOS[e.event](e));
+  }
+}
+
+function final(v, mensaje) {
+  const box = $("final");
+  box.replaceChildren();
+  const card = document.createElement("article");
+  card.className = "certificado" + (v && v.ok ? "" : " fallo");
+  const h = document.createElement("h3");
+  const p = document.createElement("p"); p.className = "resultado";
+  if (v && v.ok && v.certificate) {
+    h.textContent = v.certificate.sans.join(", ");
+    p.textContent = `Conexión ${v.protocol} verificada confiando solo en la raíz de Pebble.`;
+    const sello = $("tpl-sello").content.firstElementChild.cloneNode(true);
+    sello.classList.add("estampar");
+    card.append(sello);
+    const dl = document.createElement("dl");
+    const fila = (k, valor) => {
+      const dt = document.createElement("dt"); dt.textContent = k;
+      const dd = document.createElement("dd");
+      if (valor instanceof Node) dd.append(valor); else dd.textContent = valor;
+      dl.append(dt, dd);
+    };
+    const cadena = document.createElement("div"); cadena.className = "cadena";
+    for (const n of v.chain) { const s = document.createElement("span"); s.textContent = n; cadena.append(s); }
+    fila("Cadena", cadena);
+    fila("Vence", new Date(v.certificate.validTo).toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" }));
+    fila("Serie", v.certificate.serialNumber);
+    fila("SHA-256", v.certificate.fingerprint256);
+    card.append(h, p, dl);
+    if (v.name) {
+      const a = document.createElement("p"); a.className = "acciones";
+      const link = document.createElement("a");
+      link.href = `/api/certs/${encodeURIComponent(v.name)}/fullchain.pem`;
+      link.textContent = "Descargar la cadena (fullchain.pem)";
+      a.append(link);
+      card.append(a);
+    }
+  } else {
+    h.textContent = "El certificado no se emitió";
+    p.textContent = mensaje || (v && v.error) || "Error desconocido";
+    card.append(h, p);
+  }
+  box.append(card);
+}
+
+async function emitir(ev) {
+  ev.preventDefault();
+  const nombre = $("nombre").value.trim().toLowerCase();
+  const err = $("error-form");
+  err.textContent = "";
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/.test(nombre)) {
+    err.textContent = "Usá de 1 a 32 letras, números o guiones, sin guion al principio ni al final.";
+    $("nombre").focus();
+    return;
+  }
+  $("emitir").disabled = true;
+  $("emitir").textContent = "Emitiendo…";
+  $("vacio").hidden = true;
+  pasos.replaceChildren();
+  $("final").replaceChildren();
+  ultimoPolling = null;
+  if (window.matchMedia("(max-width: 52rem)").matches) {
+    document.querySelector(".acta").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  const t0 = performance.now();
+  const tick = () => ($("reloj").textContent = `${((performance.now() - t0) / 1000).toFixed(2)} s`);
+  reloj = setInterval(tick, 100);
+  try {
+    const res = await fetch("/api/issue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: nombre, www: $("www").checked }),
+    });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      err.textContent = j.error || `El servidor respondió ${res.status}.`;
+      $("vacio").hidden = false;
+      return;
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        if (line.trim()) mostrar(JSON.parse(line));
+      }
+    }
+    cargarRecientes();
+  } catch (e) {
+    err.textContent = "Se cortó la conexión con el servidor. Si es la primera visita, esperá unos segundos a que despierte y probá de nuevo.";
+  } finally {
+    clearInterval(reloj);
+    tick();
+    $("emitir").disabled = false;
+    $("emitir").textContent = "Emitir certificado";
+  }
+}
+
+async function cargarRecientes() {
+  try {
+    const list = await (await fetch("/api/certs")).json();
+    $("recientes").hidden = list.length === 0;
+    $("lista").replaceChildren(...list.map((c) => {
+      const li = document.createElement("li");
+      const code = document.createElement("code"); code.textContent = c.sans.join(", ");
+      const t = document.createElement("time"); t.dateTime = c.validFrom;
+      t.textContent = new Date(c.validFrom).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+      li.append(code, t);
+      return li;
+    }));
+  } catch { /* sin lista */ }
+}
+
+$("form").addEventListener("submit", emitir);
+cargarRecientes();
+</script>
+</body>
+</html>
