@@ -96,9 +96,9 @@ jobs:
       - name: "Prueba de humo: emitir y verificar dentro del contenedor"
         run: |
           docker run -d --name sello -p 10000:10000 sello-acme
-          for i in $(seq 1 30); do curl -fs localhost:10000/health && break; sleep 1; done
+          for i in $(seq 1 60); do curl -fs localhost:10000/health && break; sleep 1; done
           curl -fsS -X POST localhost:10000/api/issue -H 'content-type: application/json' \
             -d '{"name":"ci","www":true}' | tee salida.ndjson
           tail -1 salida.ndjson | grep -q '"ok":true'
       - if: always()
-        run: docker logs sello | tail -40
+        run: docker logs sello 2>&1 | tail -60

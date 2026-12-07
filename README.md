@@ -214,6 +214,7 @@ Usé Claude (Anthropic) como par de programación: para discutir el diseño, esc
 - **Certificados de 6 días:** la demo mostró una vigencia de 6 días. Leyendo el código de Pebble apareció que elige perfil al azar → ADR-07.
 - **Hoja sin CN:** Pebble deja vacío el sujeto (los nombres van en el SAN) y la página mostraba `null` como primer eslabón de la cadena. Ahora se usa el primer SAN.
 - **Versión de Pebble equivocada:** fijé 2.9.0 porque al listar las etiquetas de git ordené alfabéticamente y `v2.10.x` quedó antes que `v2.9.0`. La última es 2.10.3.
+- **Una opción que cambió de nombre:** en Pebble 2.10, la opción `-dns01` de challtestsrv pasó a llamarse `-dnsserver`. Yo había probado con la 2.9 y la imagen de la demo falló en el CI con *flag provided but not defined*. El entrypoint ahora detecta cuál acepta, y dentro del contenedor todo usa `127.0.0.1` en vez de `localhost`.
 - **Pebble que dejó de responder:** una vez, una instancia de Pebble 2.9.0 se quedó con los POST colgados y el cliente solo decía "error sending request". Ahora el error muestra la cadena completa de causas, y la demo se reinicia sola si pasa (ADR-12). No se repitió en 45 corridas seguidas (135 certificados) sobre una instancia nueva.
 - **curl por el proxy:** en un entorno con proxy, `curl` mandaba `example.com` afuera; `test-curl.sh` usa `--noproxy '*'`.
 - **Choque de puertos:** challtestsrv abre DoH en el 8443 por defecto, el mismo de Express. En el contenedor se desactiva y la app interna usa el 9443.

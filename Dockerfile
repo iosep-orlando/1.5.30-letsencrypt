@@ -36,9 +36,9 @@ COPY deploy/entrypoint.sh /usr/local/bin/entrypoint.sh
 ENV PORT=10000 \
     HTTPS_PORT=9443 \
     ACME_BIN=/usr/local/bin/acme-client \
-    ACME_DIRECTORY=https://localhost:14000/dir \
-    PEBBLE_MGMT=https://localhost:15000 \
-    CHALLTESTSRV=http://localhost:8055 \
+    ACME_DIRECTORY=https://127.0.0.1:14000/dir \
+    PEBBLE_MGMT=https://127.0.0.1:15000 \
+    CHALLTESTSRV=http://127.0.0.1:8055 \
     TLS_CA=/opt/pebble/pebble.minica.pem \
     ACCOUNT_KEY=/tmp/account-key.pem \
     CERTS_DIR=/tmp/certs
