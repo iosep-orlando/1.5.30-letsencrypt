@@ -44,7 +44,8 @@ export function verifyTls({ host, port, servername, ca, timeoutMs = 5000 }) {
 export function getWithCa(url, ca) {
   return new Promise((resolve, reject) => {
     https
-      .get(url, { ca, timeout: 5000 }, (res) => {
+      // RFC 8555 §6.1: todo pedido a una CA ACME lleva User-Agent (Pebble 2.10 lo exige).
+      .get(url, { ca, timeout: 5000, headers: { "User-Agent": "sello-demo" } }, (res) => {
         let body = "";
         res.setEncoding("utf8");
         res.on("data", (d) => (body += d));
