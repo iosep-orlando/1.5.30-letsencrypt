@@ -23,6 +23,16 @@ use acme_client::acme::http::ReqwestTransport;
 use acme_client::acme::{AcmeError, Event};
 use acme_client::challtestsrv::Api;
 
+/// Como `println!`, pero sin pánico si quien lee la salida ya cerró el pipe
+/// (por ejemplo `acme-client | head -3`): Rust ignora SIGPIPE y `println!`
+/// convierte el error de escritura en un pánico.
+macro_rules! say {
+    ($($arg:tt)*) => {{
+        use std::io::Write;
+        let _ = writeln!(std::io::stdout(), $($arg)*);
+    }};
+}
+
 #[derive(Parser)]
 #[command(
     version,
@@ -68,7 +78,7 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             if args.json {
-                println!("{}", json!({ "event": "error", "message": e.to_string() }));
+                say!("{}", json!({ "event": "error", "message": e.to_string() }));
             } else {
                 eprintln!("\nerror: {e}");
             }
@@ -91,15 +101,15 @@ fn run(args: &Args) -> Result<(), AcmeError> {
         .on_event(move |e| {
             step += 1;
             if json_mode {
-                println!("{}", serde_json::to_string(e).unwrap_or_default());
+                say!("{}", serde_json::to_string(e).unwrap_or_default());
             } else {
-                println!("{:>3}. {}", step, describe(e));
+                say!("{:>3}. {}", step, describe(e));
             }
         });
 
     for domains in &groups {
         if !json_mode {
-            println!("\n== Certificado para {}", domains.join(", "));
+            say!("\n== Certificado para {}", domains.join(", "));
         }
         let issued = client.issue(domains, &mut solver)?;
         let dir = save(
@@ -109,16 +119,16 @@ fn run(args: &Args) -> Result<(), AcmeError> {
             &issued.key_pem,
         )?;
         if json_mode {
-            println!(
+            say!(
                 "{}",
                 json!({ "event": "saved", "domains": domains, "dir": dir })
             );
         } else {
-            println!("     guardado en {}", dir.display());
+            say!("     guardado en {}", dir.display());
         }
     }
     if !json_mode {
-        println!(
+        say!(
             "\nListo: {} certificado(s). Reintentos por nonce rechazado (badNonce): {}.",
             groups.len(),
             client.bad_nonce_retries()

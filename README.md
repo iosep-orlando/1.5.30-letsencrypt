@@ -6,7 +6,7 @@ Cliente **ACME (RFC 8555)** escrito desde cero en Rust: el protocolo con el que 
 
 - **Funciona de punta a punta:** 3 certificados (test1, test2 y un multi-SAN test3 + www.test3) en unos 3 s, con la cadena validada por OpenSSL hasta la raíz de Pebble.
 - **Robusto frente a una CA que "molesta" a propósito:** Pebble rechaza el 5 % de los nonces y elige perfil al azar; el cliente reintenta y pide su perfil.
-- **Probado:** 31 tests en Rust (unitarios, CA simulada en memoria, binario real e integración contra Pebble) y 15 en Node. Cobertura de líneas: **90,3 %** en Rust y **96,9 %** en Node.
+- **Probado:** 32 tests en Rust (unitarios, CA simulada en memoria, binario real e integración contra Pebble) y 16 en Node. Cobertura de líneas: **90,3 %** en Rust y **96,9 %** en Node.
 - **Demo pública:** https://sello-acme.onrender.com. Elegís un nombre, el cliente Rust emite el certificado en vivo y la página muestra cada paso con su sección del RFC. Plan gratuito de Render: la primera visita tarda ~50 s en despertar.
 
 > El enunciado original está en [README-enunciado.md](README-enunciado.md). "Sello" es el nombre ficticio de la demo; es un sitio de práctica del curso de CodeCrypto Academy.
@@ -139,9 +139,9 @@ cd express-app && npm test                                           # Node, sin
 | `http` | 5 | Pool de nonces, reintento por `badNonce` con límite, errores que no se reintentan, `Retry-After` |
 | `client` | 7 | Flujo completo contra una **CA simulada en memoria**: esperas, challenge inválido (y el token se retira igual), `badNonce`, cuenta existente, tope de consultas, perfil |
 | `challenge`, `challtestsrv`, `main` | 8 | Solver, API de challtestsrv, validación de dominios, archivos y permisos 0600 |
-| `tests/cli.rs` | 3 | El binario real: códigos de salida, errores, emisión de 2 certificados y reuso de cuenta |
+| `tests/cli.rs` | 4 | El binario real: códigos de salida, errores, emisión de 2 certificados, reuso de cuenta y salida a un pipe cerrado |
 | `tests/pebble.rs` | 2 | Contra Pebble real: multi-SAN con **cada firma de la cadena verificada** hasta la raíz, y una respuesta equivocada al challenge que Pebble rechaza con `unauthorized` |
-| Node (`express-app/test`) | 15 | Carga por SAN, SNI, verificación TLS con la raíz correcta y una ajena, API de la demo con un cliente falso, y la demo de punta a punta contra Pebble |
+| Node (`express-app/test`) | 16 | Carga por SAN, SNI, verificación TLS con la raíz correcta y una ajena, API de la demo con un cliente falso, y la demo de punta a punta contra Pebble |
 
 Los tests de Node generan su propia mini-PKI con OpenSSL en cada corrida, así no dependen de certificados que vencen.
 
@@ -222,6 +222,7 @@ Usé Claude (Anthropic) como par de programación: para discutir el diseño, esc
 - **Un vector de prueba inventado:** el primer borrador del test del thumbprint traía una clave y un resultado puestos a ojo. Lo reemplacé por una clave real y un valor calculado **fuera del código**, con OpenSSL y un JSON armado a mano; así el test compara contra algo independiente.
 - **Certificados de 6 días:** la demo mostró una vigencia de 6 días. Leyendo el código de Pebble apareció que elige perfil al azar → ADR-07.
 - **Sujeto vacío según la versión de Node:** con certificados de Pebble 2.10, `X509Certificate.subject` vale `""` en Node 22.23 (el de mis pruebas) pero `undefined` en otras versiones, y la app Express descartaba los 3 certificados. Apareció al correrlo en otra máquina; ahora se lee con una función que acepta los dos casos, con su test.
+- **Pánico con un pipe cerrado:** `acme-client | head -3` terminaba con *panicked: failed printing to stdout*, porque `println!` no tolera que el lector cierre la salida. Apareció preparando los comandos del video; ahora la salida usa un macro que lo ignora, con su test.
 - **Hoja sin CN:** Pebble deja vacío el sujeto (los nombres van en el SAN) y la página mostraba `null` como primer eslabón de la cadena. Ahora se usa el primer SAN.
 - **Versión de Pebble equivocada:** fijé 2.9.0 porque al listar las etiquetas de git ordené alfabéticamente y `v2.10.x` quedó antes que `v2.9.0`. La última es 2.10.3.
 - **Una opción que cambió de nombre:** en Pebble 2.10, la opción `-dns01` de challtestsrv pasó a llamarse `-dnsserver`. Yo había probado con la 2.9 y la imagen de la demo falló en el CI con *flag provided but not defined*. El entrypoint ahora detecta cuál acepta, y dentro del contenedor todo usa `127.0.0.1` en vez de `localhost`.

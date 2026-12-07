@@ -97,3 +97,26 @@ fn emite_dos_certificados_y_guarda_los_archivos() {
     assert!(text.contains("Cuenta existente recuperada"), "{text}");
     assert!(text.contains("Listo: 2 certificado(s)"));
 }
+
+#[test]
+fn un_pipe_cerrado_no_produce_panico() {
+    use std::io::Read;
+    use std::process::Stdio;
+    // El lector cierra la salida enseguida; el proceso no debe morir con "panicked".
+    let mut child = bin()
+        .args(["--json", "no_es_un_dominio"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    let mut err = String::new();
+    child
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut err)
+        .unwrap();
+    child.wait().unwrap();
+    assert!(!err.contains("panicked"), "{err}");
+}
